@@ -1,13 +1,13 @@
 {
   "candidates": {
     "ga_manager": {
-      "version": "0.280.2",
-      "reason": "image prefetch stack (0.280.0, flag default off) plus 0.280.1 and 0.280.2; DUT2 (dsgw210) preload re-test before any store sync",
+      "version": "0.280.10",
+      "reason": "image prefetch stack (0.280.0-0.280.2, flag default off) plus the K181/failover stack for the 1.6.2 bench test on K31 (Odoo #2201): background-task guard (0.280.4), mesh.watchdog check (0.280.5), dongle declaration check (0.280.6), lte_saver on a dongle primary path (0.280.7), remote MQTT watchdog (0.280.8), uplink.path check + switch event log (0.280.9), switch rebuild of the remote MQTT client and cloud writer (0.280.10); bench only, before any store sync",
       "until": "2026-12-18",
       "config_change": "0.280.x adds the image_prefetch option block + schema (0.280.1: reuse_local_layers) and backup_exclude (0.280.2: working pattern); without them the flags cannot be set and the exclude does not apply",
       "digests": {
-        "armv7": "sha256:8ffbdceee2a05a9832597e26ec23dbb535dab688fbf016eb41ec1b2c8df8be34",
-        "aarch64": "sha256:2254025a5d592ae29c2fbfc71021bebf156898c93554dfd7e6813e7a7900cfba"
+        "armv7": "sha256:4b60f4b8820426a0c31bda23d9c451bae5e5c164a1d86154fac7b269b274d3c8",
+        "aarch64": "sha256:46638572ff24387f90646d8d9032c31194e37eebe73f685ff39255fd67d0e2f2"
       }
     }
   }
