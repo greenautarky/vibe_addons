@@ -1,0 +1,14 @@
+{
+ "args": [
+  "--tags",
+  "ghcr.io/greenautarky/ga_demo-armv7:feat-x\nghcr.io/greenautarky/ga_demo-armv7:sha-abc1234",
+  "--version",
+  "1.2.3"
+ ],
+ "env": {},
+ "registry": {
+  "default": 200
+ },
+ "exit": 0,
+ "out": "not a release"
+}

@@ -1,0 +1,19 @@
+{
+ "args": [
+  "--tags",
+  "ghcr.io/greenautarky/ga_demo-armv7:latest\nghcr.io/greenautarky/ga_demo-armv7:1.2.3",
+  "--version",
+  "1.2.3"
+ ],
+ "env": {
+  "GHCR_USER": "u",
+  "GHCR_TOKEN": "x"
+ },
+ "registry": {
+  "manifests": {
+   "greenautarky/ga_demo-armv7:latest": 200
+  }
+ },
+ "exit": 0,
+ "out": "free:   ghcr.io/greenautarky/ga_demo-armv7:1.2.3"
+}
