@@ -1,0 +1,19 @@
+{
+ "args": [
+  "--tags",
+  "ghcr.io/greenautarky/ga_demo-armv7:1.2.3\nghcr.io/greenautarky/ga_demo-amd64:1.2.3",
+  "--version",
+  "1.2.3"
+ ],
+ "env": {
+  "GHCR_USER": "u",
+  "GHCR_TOKEN": "x"
+ },
+ "registry": {
+  "manifests": {
+   "greenautarky/ga_demo-amd64:1.2.3": 200
+  }
+ },
+ "exit": 1,
+ "out": "EXISTS: ghcr.io/greenautarky/ga_demo-amd64:1.2.3"
+}
