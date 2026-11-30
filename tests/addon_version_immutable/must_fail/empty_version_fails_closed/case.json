@@ -1,0 +1,15 @@
+{
+ "args": [
+  "--tags",
+  "ghcr.io/greenautarky/ga_demo-armv7:latest\nghcr.io/greenautarky/ga_demo-armv7:1.2.3",
+  "--version",
+  ""
+ ],
+ "env": {
+  "GHCR_USER": "u",
+  "GHCR_TOKEN": "x"
+ },
+ "registry": {},
+ "exit": 2,
+ "out": "empty --version"
+}

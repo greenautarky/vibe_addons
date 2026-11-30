@@ -1,0 +1,17 @@
+{
+ "args": [
+  "--tags",
+  "ghcr.io/greenautarky/ga_demo-armv7:1.2.3",
+  "--version",
+  "1.2.3"
+ ],
+ "env": {
+  "GHCR_USER": "u",
+  "GHCR_TOKEN": "x"
+ },
+ "registry": {
+  "no_token_field": true
+ },
+ "exit": 2,
+ "out": "no token"
+}

@@ -1,0 +1,23 @@
+name: Add-on version immutability gate self-test
+
+# scripts/check_version_unpublished.py is called by every add-on publish
+# workflow BEFORE it builds or pushes. This runs its fixtures (must_fail incl.
+# every fail-closed path, must_pass incl. the aarch64 backfill and branch builds)
+# against the LIVE script on every change to it. Zero fixtures is a failure.
+on:
+  pull_request:
+    paths: ['scripts/check_version_unpublished.py', 'tests/addon_version_immutable/**', '.github/workflows/addon-version-immutable-selftest.yaml']
+  push:
+    paths: ['scripts/check_version_unpublished.py', 'tests/addon_version_immutable/**', '.github/workflows/addon-version-immutable-selftest.yaml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version-immutability fixtures (must_fail + must_pass)
+        run: python3 tests/addon_version_immutable/run_fixtures.py
