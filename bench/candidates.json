@@ -1,13 +1,22 @@
 {
   "candidates": {
     "ga_manager": {
-      "version": "0.280.10",
-      "reason": "image prefetch stack (0.280.0-0.280.2, flag default off) plus the K181/failover stack for the 1.6.2 bench test on K31 (Odoo #2201): background-task guard (0.280.4), mesh.watchdog check (0.280.5), dongle declaration check (0.280.6), lte_saver on a dongle primary path (0.280.7), remote MQTT watchdog (0.280.8), uplink.path check + switch event log (0.280.9), switch rebuild of the remote MQTT client and cloud writer (0.280.10); bench only, before any store sync",
+      "version": "0.280.11",
+      "reason": "1.6.2 integration set for BOSv1.6.2-rc2 (Odoo #2201 and others): image prefetch stack (0.280.0-0.280.2, flag default off), the K181/failover stack (background-task guard, mesh.watchdog, dongle declaration check, lte_saver on a dongle primary path, remote MQTT watchdog and rebuild, uplink.path check + switch event log), plus 0.280.11: converge no longer reports success over a non-converged device, dead paho network thread detected and rebuilt, fleet endpoint from a trusted source, installed flag mirrored from the fleet-manager, new device models (TRV-ZBT, SNZB-02UL), restore respects install-only; bench only, before any store sync",
       "until": "2026-12-18",
       "config_change": "0.280.x adds the image_prefetch option block + schema (0.280.1: reuse_local_layers) and backup_exclude (0.280.2: working pattern); without them the flags cannot be set and the exclude does not apply",
       "digests": {
-        "armv7": "sha256:4b60f4b8820426a0c31bda23d9c451bae5e5c164a1d86154fac7b269b274d3c8",
-        "aarch64": "sha256:46638572ff24387f90646d8d9032c31194e37eebe73f685ff39255fd67d0e2f2"
+        "armv7": "sha256:cbdd015aa5705f0350f1c25e4cfe2155f87ccbff89b1d2b80252280b5bfe6bf3",
+        "aarch64": "sha256:9046fc50938b2b8dff8bdd594c374d0ee7de26772f7c0e313759bdc01cd7b477"
+      }
+    },
+    "ga_default_addon": {
+      "version": "2.4.0",
+      "reason": "model-aware radiator_data /get for the SONOFF TRV-ZBT (Odoo #2225), for BOSv1.6.2-rc2; bench only, before any store sync",
+      "until": "2026-12-18",
+      "digests": {
+        "armv7": "sha256:1fe3e9cc89437414025f69ded419c9fc5b1a5cc5502b58f38c5adae3962ad1b2",
+        "aarch64": "sha256:8941b167511a6fd3ea2d7216113a8bf29372f67f6df141184410082d408454b0"
       }
     }
   }
