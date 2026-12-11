@@ -97,5 +97,25 @@ check(run("check", "--root", t, "--bench", b)[0] == 1, "MUST-FLAG an added add-o
 shutil.rmtree(b); run("build", "--root", t, "--out", b); shutil.rmtree(b / "mosquitto")
 check(run("check", "--root", t, "--bench", b)[0] == 1, "MUST-FLAG a removed add-on")
 check(run("check", "--root", t, "--bench", t)[0] == 1, "MUST-FLAG bench that is only main although a candidate is declared")
+
+# a store entry kept as config.json (zigbee2mqtt): version line only, the rest byte-identical
+rc, out = val({"zigbee2mqtt": GOOD})
+check(rc == 0, "MUST-PASS a valid candidate on a config.json entry (zigbee2mqtt)", out)
+flag("a config.json entry with a config_change", dict(GOOD, config_change="x"), "not supported for a config.json", d="zigbee2mqtt")
+flag("a config.json entry with a candidate file", GOOD, "not supported for a config.json", d="zigbee2mqtt", extra={"bench/zigbee2mqtt.candidate.yaml": "x: 1"})
+flag("a config.json entry, candidate not newer", dict(GOOD, version="0.0.1"), "stale", d="zigbee2mqtt")
+flag("a config.json entry, one digest only", dict(GOOD, digests={"armv7": G["armv7"]}), "no full digest for aarch64", d="zigbee2mqtt")
+t = tree({"zigbee2mqtt": GOOD})
+b = W / "bench-json"
+rc, out = run("build", "--root", t, "--out", b)
+check(rc == 0, "build with a config.json candidate", out)
+d = subprocess.run(["diff", "-rq", str(t), str(b)], capture_output=True, text=True).stdout
+check(d.count("\n") == 1 and "zigbee2mqtt/config.json" in d and not (b / "zigbee2mqtt/config.yaml").exists(), "the built tree differs from main in config.json only (no config.yaml invented)", d)
+d = subprocess.run(["diff", str(t / "zigbee2mqtt/config.json"), str(b / "zigbee2mqtt/config.json")], capture_output=True, text=True).stdout
+changed = [ln for ln in d.split("\n") if ln[:2] in ("< ", "> ")]
+check(len(changed) == 2 and '"version"' in changed[0] and '"99.0.1"' in changed[1], "and that file in its version line only", d)
+check(run("check", "--root", t, "--bench", b)[0] == 0, "MUST-PASS check of the generated tree with a config.json candidate")
+(b / "zigbee2mqtt/config.json").write_text((b / "zigbee2mqtt/config.json").read_text().replace('"uart": true', '"uart": false'))
+check(run("check", "--root", t, "--bench", b)[0] == 1, "MUST-FLAG a hand edit of config.json in bench")
 print(f"bench_store: {n} checks, {fails} failed")
-sys.exit(2 if n < 31 else 1 if fails else 0)
+sys.exit(2 if n < 40 else 1 if fails else 0)
