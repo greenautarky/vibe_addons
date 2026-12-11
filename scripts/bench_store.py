@@ -24,6 +24,7 @@ import yaml
 MAX_DAYS = 30
 ARCHES = {"armv7", "aarch64"}
 VERSION = re.compile(r"^(\s*version:\s*)([\"']?)([^\"'#\s]+)([\"']?)(.*)$")
+JSON_VERSION = re.compile(r'^(  "version":\s*")([^"]+)(".*)$')
 IGNORE = {".git"}
 
 
@@ -32,7 +33,17 @@ def key(v):
 
 
 def load(p):
+    if p.suffix == ".json":
+        return json.loads(p.read_text(encoding="utf-8")) or {}
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+
+
+def entry(root, d):
+    """The store entry file of add-on dir d: config.yaml, or config.json (zigbee2mqtt keeps its entry as JSON)."""
+    for n in ("config.yaml", "config.json"):
+        if "/" not in d and (root / d / n).is_file():
+            return root / d / n
+    return None
 
 
 def validate(root):
@@ -47,9 +58,9 @@ def validate(root):
         bad.append(f"{p.relative_to(root)}: a config.* file under bench/ would be read as an add-on")
     used = set()
     for d, c in decl.items():
-        cfg = root / d / "config.yaml"
+        cfg = entry(root, d)
         say = lambda m, d=d: bad.append(f"{d}: {m}")
-        if "/" in d or not cfg.is_file():
+        if cfg is None:
             say("no such store entry")
             continue
         main = load(cfg)
@@ -79,7 +90,25 @@ def validate(root):
         if not need or set(dig) - set(main.get("arch") or []):
             say(f"digests {sorted(dig)} do not fit arch {main.get('arch')}")
         full = root / "bench" / f"{d}.candidate.yaml"
-        if full.is_file():
+        if cfg.suffix == ".json":
+            # JSON entries: the version line only (a full candidate file is YAML, it cannot stand in for config.json)
+            if full.is_file() or c.get("config_change"):
+                say("a config change is not supported for a config.json entry (version line only)")
+                continue
+            lines = cfg.read_text(encoding="utf-8").split("\n")
+            hits = [i for i, ln in enumerate(lines) if JSON_VERSION.match(ln)]
+            if len(hits) != 1:
+                say(f"{len(hits)} top-level version lines")
+                continue
+            lines[hits[0]] = JSON_VERSION.sub(lambda m: f"{m[1]}{ver}{m[3]}", lines[hits[0]])
+            text = "\n".join(lines)
+            try:
+                new = json.loads(text)
+            except ValueError:
+                new = {}
+            if str(new.get("version")) != ver or {k: v for k, v in new.items() if k != "version"} != {k: v for k, v in main.items() if k != "version"}:
+                say("the version line could not be replaced cleanly")
+        elif full.is_file():
             used.add(full.name)
             text = full.read_text(encoding="utf-8")
             new = load(full)
@@ -105,7 +134,7 @@ def validate(root):
             new = yaml.safe_load(text)
             if str(new["version"]) != ver or {k: v for k, v in new.items() if k != "version"} != {k: v for k, v in main.items() if k != "version"}:
                 say("the version line could not be replaced cleanly")
-        out[d] = text
+        out[d] = (cfg.name, text)
     for p in (root / "bench").glob("*.candidate.yaml"):
         if p.name not in used:
             bad.append(f"bench/{p.name}: belongs to no declared candidate")
@@ -119,8 +148,8 @@ def build(root, out):
     if out.exists() and any(p.name not in IGNORE for p in out.iterdir()):
         raise SystemExit(f"{out} is not empty")
     shutil.copytree(root, out, ignore=shutil.ignore_patterns(".git", "__pycache__"), dirs_exist_ok=True, symlinks=True)
-    for d, text in new.items():
-        (out / d / "config.yaml").write_text(text, encoding="utf-8")
+    for d, (name, text) in new.items():
+        (out / d / name).write_text(text, encoding="utf-8")
     return []
 
 

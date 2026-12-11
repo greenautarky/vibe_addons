@@ -18,6 +18,23 @@
         "armv7": "sha256:1fe3e9cc89437414025f69ded419c9fc5b1a5cc5502b58f38c5adae3962ad1b2",
         "aarch64": "sha256:8941b167511a6fd3ea2d7216113a8bf29372f67f6df141184410082d408454b0"
       }
+    },
+    "ihosthardwarecontrol": {
+      "version": "1.2.3",
+      "reason": "BOSv1.6.2 FINAL pins 1.2.3 (cross-spawn 7.1.2, CVE-2026-137199/-137198, Odoo #2257, rebuild only, no behaviour change); store release is draft PR #433; bench only, before any store sync",
+      "until": "2026-12-18",
+      "digests": {
+        "armv7": "sha256:b0af3ffd9cb73901f38fdf0c97552cb5c2c5ad35317485bd206420f06ca7e606"
+      }
+    },
+    "zigbee2mqtt": {
+      "version": "2.12.1-13",
+      "reason": "BOSv1.6.2 FINAL pins 2.12.1-13 (TRVZB timer converter, Odoo #2121, plus the publish immutability gate); store release is draft PR #441; bench only, before any store sync",
+      "until": "2026-12-18",
+      "digests": {
+        "armv7": "sha256:9cb242faac5517c073e0b639444f89f6e109ec8f62fca6a084e25223442486f3",
+        "aarch64": "sha256:8b3625a0ac16423b95f3a965f58c1b256288d78efa9949cad57c4e4991ede2fc"
+      }
     }
   }
 }
