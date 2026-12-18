@@ -28,12 +28,12 @@
       }
     },
     "zigbee2mqtt": {
-      "version": "2.12.1-13",
-      "reason": "BOSv1.6.2 FINAL pins 2.12.1-13 (TRVZB timer converter, Odoo #2121, plus the publish immutability gate); store release is draft PR #441; bench only, before any store sync",
-      "until": "2026-12-18",
+      "version": "2.14.4-1",
+      "reason": "Zigbee2MQTT 2.14.4 (herdsman 11.3.0, converters 26.139.0; adds the SONOFF TP-WGZBA definition), CANDIDATE for BOSv1.6.3 (Odoo #2379, WP1 of #2378); N68 review in greenautarky/Zigbee2MQTT#16, baked pin PR in greenautarky/ha-operating-system on feat/1.6-haos18; bench only, before any store sync",
+      "until": "2027-01-15",
       "digests": {
-        "armv7": "sha256:9cb242faac5517c073e0b639444f89f6e109ec8f62fca6a084e25223442486f3",
-        "aarch64": "sha256:8b3625a0ac16423b95f3a965f58c1b256288d78efa9949cad57c4e4991ede2fc"
+        "armv7": "sha256:1d776dbd7a3ce84f002f7086eafa3ba13895763edc1b626f0d99a6d3b2e91c69",
+        "aarch64": "sha256:bb2495b23d8b58dae165ed8a27c14c447145a7b5f0c1496a0c83c71d51f6bbd6"
       }
     }
   }
