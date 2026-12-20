@@ -19,6 +19,8 @@ on:
       - "*/config.yaml"
       - "*/config.json"
       - "tools/check_pin_drift.sh"
+      - "tools/pin_drift_hold.py"
+      - "tools/pin-drift-holds.json"
       - ".github/workflows/pin-drift.yaml"
   schedule:
     - cron: "0 7 * * 1"   # Mondays 07:00 UTC — weekly drift sweep
@@ -38,4 +40,8 @@ jobs:
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The weekly sweep and manual runs are strict: an add-on that could not be
+          # checked is a failure there. Pull requests stay lenient (registry hiccups must
+          # not block a merge) but print INCOMPLETE and a workflow warning, never "ok".
+          DRIFT_STRICT: ${{ github.event_name == 'pull_request' && '0' || '1' }}
         run: bash tools/check_pin_drift.sh
