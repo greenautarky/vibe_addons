@@ -31,6 +31,7 @@ ARCH="${DRIFT_ARCH:-armv7}"   # the constraining fleet arch; all self-builds shi
 drift=0
 errors=0
 held=0
+pin_bad=0
 holds_invalid=0
 inspected=0
 unchecked_names=""
@@ -133,6 +134,12 @@ for cfg in "${configs[@]+"${configs[@]}"}"; do
   repo="$(printf '%s' "$image" | sed -E 's#^ghcr.io/##; s/\{arch\}/'"${ARCH}"'/')"
   inspected=$((inspected+1))
 
+  # An empty or unreadable pin is never "behind on purpose" - it is a broken config.
+  if [ -z "$pinned" ] || ! printf '%s' "$pinned" | grep -Eq '^[0-9]+([.][0-9]+)*(-[0-9A-Za-z.]+)?$'; then
+    printf '%-26s %-12s %-12s %s\n' "$addon" "${pinned:-?}" "-" "FAIL: pin unreadable or empty in $(basename "$cfg")"
+    pin_bad=$((pin_bad+1)); continue
+  fi
+
   published="$(latest_published_tag "$repo" || true)"
   if [ -z "$published" ]; then
     note=""; has_hold "$addon" && note=" - HOLD IGNORED: a hold never excuses a missing/unreadable image"
@@ -145,8 +152,8 @@ for cfg in "${configs[@]+"${configs[@]}"}"; do
     has_hold "$addon" && printf 'NOTE: %s carries a hold but is not behind - remove the hold\n' "$addon"
   elif [ "$(printf '%s\n%s\n' "$pinned" "$published" | sort -V | tail -1)" = "$published" ]; then
     if has_hold "$addon"; then
-      hold_rc=0; why="$(python3 "$HOLD_PY" check "$HOLDS" "$addon" "$published" 2>&1)" || hold_rc=$?
-      if [ "$hold_rc" = 0 ] && ! grep -q "^HOLD INVALID: ${addon} " <<<"$hold_err"; then
+      hold_rc=0; why="$(python3 "$HOLD_PY" check "$HOLDS" "$addon" "$pinned" "$published" 2>&1)" || hold_rc=$?
+      if [ "$hold_rc" = 0 ]; then
         printf '%-26s %-12s %-12s %s\n' "$addon" "$pinned" "$published" "HOLD: behind on purpose"
         held=$((held+1)); held_lines="${held_lines}  HOLD ${addon}: pinned ${pinned}, ${published} is published - ${why}"$'\n'
         continue
@@ -166,11 +173,7 @@ done
 
 echo
 if [ "$held" -gt 0 ]; then
-  echo "=================================================================="
-  echo "HELD: ${held} add-on(s) are BEHIND the newest published image ON PURPOSE:"
   printf '%s' "$held_lines"
-  echo "Each hold ends on its date and then fails this check (tools/pin-drift-holds.json)."
-  echo "=================================================================="
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning::pin-drift: ${held} add-on(s) held behind the published image (tools/pin-drift-holds.json)"
 fi
 if [ "$inspected" -eq 0 ]; then
@@ -185,8 +188,12 @@ if [ "$errors" -gt 0 ]; then
   [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning::pin-drift INCOMPLETE: not verified:${unchecked_names}"
   [ "${DRIFT_STRICT:-0}" = "1" ] && { echo "FAIL (strict): unreconciled add-ons:${unchecked_names}" >&2; exit 1; }
 fi
+if [ "$pin_bad" -gt 0 ]; then
+  echo "FAIL: ${pin_bad} add-on(s) with an empty or unreadable pin." >&2
+  exit 1
+fi
 if [ "$holds_invalid" -gt 0 ]; then
-  echo "FAIL: ${holds_invalid} invalid hold(s) in tools/pin-drift-holds.json (reason + end date mandatory, at most 30 days ahead)." >&2
+  echo "FAIL: ${holds_invalid} invalid hold(s) in tools/pin-drift-holds.json (reason, until, pinned, up_to mandatory; until at most 30 days ahead)." >&2
   exit 1
 fi
 if [ "$drift" -gt 0 ]; then
