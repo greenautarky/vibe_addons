@@ -119,7 +119,7 @@ jobs:
   sync-downstream:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name != 'workflow_dispatch'
         with:
           persist-credentials: false
@@ -131,7 +131,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         id: src_public
         continue-on-error: true
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: greenautarky/${{ inputs.addon_repo }}
           persist-credentials: false
@@ -152,7 +152,7 @@ jobs:
 
       - name: Check out the add-on source repo (dispatch, private)
         if: github.event_name == 'workflow_dispatch' && steps.src_public.outcome == 'failure'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: greenautarky/${{ inputs.addon_repo }}
           token: ${{ steps.token.outputs.token }}

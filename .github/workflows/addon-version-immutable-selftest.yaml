@@ -18,6 +18,6 @@ jobs:
   fixtures:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Version-immutability fixtures (must_fail + must_pass)
         run: python3 tests/addon_version_immutable/run_fixtures.py
