@@ -1,0 +1,22 @@
+{
+  "holds": {
+    "ga_manager": {
+      "reason": "BOSv1.6.2 FINAL keeps ga_manager 0.280.11; 0.281.x-0.288.0 is BOSv1.6.3 content (Thomas go 2026-12-09, release-day checklist 2026-12-20). Store syncs #443/#450/#451 stay unmerged.",
+      "until": "2027-01-08",
+      "pinned": "0.280.11",
+      "up_to": "0.288.0"
+    },
+    "zigbee2mqtt": {
+      "reason": "ga_zigbee2mqtt 2.14.4-1 is the BOSv1.6.3 candidate (Odoo #2379, decided by Thomas 2026-12-18); the store keeps 2.12.1-13 for BOSv1.6.2. Candidate PR #464 stays unmerged.",
+      "until": "2027-01-08",
+      "pinned": "2.12.1-13",
+      "up_to": "2.14.4-1"
+    },
+    "ga_hmvapp_addon": {
+      "reason": "2.6.4 (Odoo #1969, runtime image without build toolchain) is published but not proven on a device; its rollout is a separate 1.6.2 decision. Store sync #357 is held as draft (label hold:1.6.2). Same hold as the bake pin in the OS repo.",
+      "until": "2027-01-08",
+      "pinned": "2.6.3",
+      "up_to": "2.6.4"
+    }
+  }
+}
