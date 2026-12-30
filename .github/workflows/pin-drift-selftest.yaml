@@ -1,0 +1,31 @@
+name: Pin drift self-test
+
+# A hold list that a check cannot tell from "no hold" is not a control. This runs the
+# fixtures (must-flag + must-not-flag) against the LIVE tools/check_pin_drift.sh and
+# tools/pin_drift_hold.py on every change to either, to the fixtures, or to the holds file.
+on:
+  pull_request:
+    paths:
+      - "tools/check_pin_drift.sh"
+      - "tools/pin_drift_hold.py"
+      - "tools/pin-drift-holds.json"
+      - "tests/pin_drift/**"
+      - ".github/workflows/pin-drift-selftest.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/check_pin_drift.sh"
+      - "tools/pin_drift_hold.py"
+      - "tests/pin_drift/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin drift fixtures (offline, stub registry)
+        run: tests/pin_drift/run_fixtures.sh
