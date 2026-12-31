@@ -167,7 +167,7 @@ exit 0
 """
 
 
-def make_os(d: pathlib.Path, pins) -> pathlib.Path:
+def make_os(d: pathlib.Path, pins, with_haos=False) -> pathlib.Path:
     src = d / "src"
     (src / "buildroot-external/package/hassio").mkdir(parents=True)
     (src / "tests/ga_tests/os_integrity").mkdir(parents=True)
@@ -176,7 +176,18 @@ def make_os(d: pathlib.Path, pins) -> pathlib.Path:
     g.write_text(GEN_STUB); g.chmod(0o755)
     subprocess.run(["bash", g], check=True, capture_output=True)
     git = lambda *a, cwd=src: subprocess.run(["git", *a], cwd=cwd, check=True, capture_output=True)
-    git("init", "-q", "-b", "master"); git("add", "-A")
+    git("init", "-q", "-b", "master")
+    if with_haos:
+        # the 1.6 line: the generator needs the `haos` submodule checked out
+        up = d / "haos-upstream"
+        up.mkdir()
+        (up / "marker").write_text("x")
+        git("init", "-q", "-b", "main", cwd=up); git("add", "-A", cwd=up)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "up", cwd=up)
+        git("-c", "protocol.file.allow=always", "submodule", "add", "-q", str(up), "haos")
+        g.write_text("#!/usr/bin/env bash\n[ -f haos/marker ] || { echo 'haos not checked out' >&2; exit 1; }\n"
+                     + GEN_STUB.split("\n", 1)[1])
+    git("add", "-A")
     git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
     bare = d / "os.git"
     subprocess.run(["git", "clone", "-q", "--bare", str(src), str(bare)], check=True)
@@ -185,10 +196,10 @@ def make_os(d: pathlib.Path, pins) -> pathlib.Path:
 
 
 def open_pin(script, slug="ga_hmvapp_addon", key="ga_hmvapp_addon", cur="2.5.1", ver="2.6.0",
-             pre_existing=False, create_fails=False):
+             pre_existing=False, create_fails=False, with_haos=False):
     with tempfile.TemporaryDirectory() as td:
         d = pathlib.Path(td)
-        bare = make_os(d, PINS)
+        bare = make_os(d, PINS, with_haos)
         st = d / "gh"; st.mkdir()
         bindir = d / "bin"; bindir.mkdir()
         (bindir / "gh").write_text(GH_STUB); (bindir / "gh").chmod(0o755)
@@ -199,7 +210,10 @@ def open_pin(script, slug="ga_hmvapp_addon", key="ga_hmvapp_addon", cur="2.5.1",
                "GH_STATE": str(st), "GH_TOKEN": "x", "CRED": "app", "VER": ver, "KEY": key, "CUR": cur,
                "SLUG": slug, "SRC": slug, "STORE_URL": "https://github.com/greenautarky/vibe_addons/pull/1",
                "RUN_URL": "https://example.invalid/run", "GIT_CONFIG_NOSYSTEM": "1",
-               "OS_PIN_BASE": "release/1.5"}
+               "OS_PIN_BASE": "release/1.5",
+               # the fixture submodule is a local path
+               "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.file.allow",
+               "GIT_CONFIG_VALUE_0": "always"}
         if create_fails:
             env["CREATE_FAILS"] = "1"
         # the step sleeps between retries; keep the suite fast
@@ -232,6 +246,10 @@ OPEN_CASES = [
      and "chore(bake): pin ga_hmvapp_addon addon image to 2.6.0" in r["create_args"]
      and r.get("url", "").startswith(URL) and r.get("verify_ref") == "origin/ci/pin-ga_hmvapp_addon-2.6.0"
      and "--base\nrelease/1.5\n" in r["create_args"] and "master" not in r["create_args"]),
+    ("OS tree with a haos submodule: checked out before the generator runs; pins + expected.env only",
+     dict(with_haos=True), lambda r: r["rc"] == 0 and r["pushed"] and r.get("pinned") == "2.6.0"
+     and sorted(r.get("files", [])) == ["buildroot-external/package/hassio/addon-images.json",
+                                        "tests/ga_tests/os_integrity/expected.env"]),
     ("key != slug: ga_mosquitto bumps 'mosquitto', branch named by slug",
      dict(slug="ga_mosquitto", key="mosquitto", cur="7.2.3", ver="7.2.4"),
      lambda r: r["rc"] == 0 and r["pushed"] and r.get("pinned") == "7.2.4"),
@@ -392,6 +410,8 @@ for label, base, pred in [
     ("feat/1.6-haos18 -> proceeds with that base", "feat/1.6-haos18", lambda r: r["rc"] == 0 and r.get("ok") == "true" and r.get("base") == "feat/1.6-haos18"),
 ]:
     r = run_pinbase(base); check(label, pred(r), repr(r))
+check("no variable -> the pin base is the working line feat/1.6-haos18",
+      by_name[PINBASE]["env"]["OS_PIN_BASE"] == "${{ vars.OS_PIN_BASE || 'feat/1.6-haos18' }}")
 mut = PINBASE_SH.replace(' || [ "$OS_PIN_BASE" = "master" ]', "")
 check("mutant caught: master accepted as a pin base", mut != PINBASE_SH and run_pinbase("master", mut).get("ok") == "true")
 

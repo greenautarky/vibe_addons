@@ -328,17 +328,18 @@ jobs:
       # check-versions compares the pin with the store. It is opened now and NOT
       # waited for: waiting would hold this job for a human merge.
       # Which ha-operating-system branch receives the pin PR. NEVER master: since
-      # 2026-11-12 master is not a release source (Thomas decision); pins live on
-      # release/1.5 and feat/1.6-haos18. Unset (or "master") = no pin PR, said
-      # loudly in an annotation and in the run summary — not a silent skip.
+      # 2026-11-12 master is not a release source (Thomas decision). The default
+      # is the working line, feat/1.6-haos18: CHANGE IT HERE when the line moves
+      # (a variable OS_PIN_BASE of the calling repo overrides it). A release
+      # branch such as release/1.6.2 is pinned by hand, not by a publish.
       - name: Resolve the bake-pin base branch
         id: pinbase
         env:
-          OS_PIN_BASE: ${{ vars.OS_PIN_BASE }}
+          OS_PIN_BASE: ${{ vars.OS_PIN_BASE || 'feat/1.6-haos18' }}
         run: |
           set -euo pipefail
           if [ -z "${OS_PIN_BASE:-}" ] || [ "$OS_PIN_BASE" = "master" ]; then
-            echo "::warning title=no bake-pin PR opened::the store sync runs, but NO bake-pin PR is opened: repo variable OS_PIN_BASE is unset (or master) and master is no longer a release source. Pin by hand on release/1.5 or feat/1.6-haos18, or set OS_PIN_BASE."
+            echo "::warning title=no bake-pin PR opened::the store sync runs, but NO bake-pin PR is opened: OS_PIN_BASE is empty or master, and master is no longer a release source. Pin by hand on the release branch, or fix the OS_PIN_BASE variable."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
@@ -436,6 +437,11 @@ jobs:
           # The generator reads only the repo's own declarations and fails
           # closed; `set -e` turns a failure into a red step, not a PR that is
           # red on arrival.
+          # On the 1.6 line the generator reads the upstream tree in the `haos`
+          # submodule; a plain clone leaves it empty and the generator fails.
+          if git config -f .gitmodules --get submodule.haos.path >/dev/null 2>&1; then
+            git submodule update -q --init --depth 1 haos
+          fi
           bash tests/ga_tests/os_integrity/gen_expected.sh >/dev/null
           br="ci/pin-${SLUG}-${VER}"
           git config user.name "ga-release-bot"
@@ -517,7 +523,7 @@ jobs:
           fi
           case "${PIN_ACTION:-}" in
             "") if [ "${PIN_BASE_OK:-}" = false ]; then
-                  pin_row="**NO PIN PR — OS_PIN_BASE unset or master; pin by hand on the release branch**"
+                  pin_row="**NO PIN PR — OS_PIN_BASE empty or master; pin by hand on the release branch**"
                 else
                   pin_row="**not reached — see the failed step**"
                 fi ;;
