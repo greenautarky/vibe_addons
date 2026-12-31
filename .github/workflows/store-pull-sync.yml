@@ -48,6 +48,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # an open sweep PR's branch is updated by merging main into it
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -79,6 +82,7 @@ jobs:
           inspected=0
           changed=""
           unreadable=""
+          badversion=""
 
           for row in ${MAP}; do
             store_dir="${row%%:*}"; rest="${row#*:}"
@@ -114,9 +118,25 @@ jobs:
             cur="${store_dir}/config.yaml"
             new="/tmp/rendered-${store_dir}.yaml"
             if ! diff -q "${cur}" "${new}" >/dev/null 2>&1; then
-              cp "${new}" "${cur}"
-              changed="${changed} ${store_dir}"
-              echo "drift: ${store_dir} <- ${src_repo}"
+              # NEVER DOWNGRADE. The store may legitimately run ahead of the
+              # source's default branch (canary, or a release whose source
+              # merge lags); proposing the older entry then is a downgrade of
+              # every device, once per sweep.
+              if ! verdict="$(python3 scripts/store_version_guard.py "${cur}" "${new}")"; then
+                badversion="${badversion} ${store_dir}"
+                continue
+              fi
+              case "${verdict}" in
+                "propose "*)
+                  changed="${changed} ${store_dir}:${verdict#propose }"
+                  echo "drift: ${store_dir} <- ${src_repo}" ;;
+                "hold "*)
+                  read -r _ have offered <<< "${verdict}"
+                  echo "::warning::${store_dir}: the store is at ${have}, ${src_repo} is at ${offered} - no PR, a sweep never downgrades" ;;
+                *)
+                  echo "::error::${store_dir}: unexpected guard answer '${verdict}'"
+                  exit 1 ;;
+              esac
             fi
           done
 
@@ -127,8 +147,11 @@ jobs:
             exit 1
           fi
           echo "inspected ${inspected} add-on(s)"
-          echo "changed=${changed}" >> "$GITHUB_OUTPUT"
-          echo "unreadable=${unreadable}" >> "$GITHUB_OUTPUT"
+          {
+            echo "changed=${changed}"
+            echo "unreadable=${unreadable}"
+            echo "badversion=${badversion}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Open a PR for what moved
         if: steps.render.outputs.changed != ''
@@ -141,38 +164,77 @@ jobs:
           CHANGED: ${{ steps.render.outputs.changed }}
         run: |
           set -euo pipefail
-          br="ci/store-pull-$(date -u +%Y%m%d%H%M)"
           git config user.name "ga-ci-bot"
           git config user.email "ci@greenautarky.com"
-          git checkout -b "${br}"
-          git commit -am "chore(store): pull the source config for${CHANGED}"
-          git push origin "${br}"
-          {
-            echo "Opened by store-pull-sync: this repository read each"
-            echo "add-on's source config and rendered its own store entry."
-            echo "No producer needed a credential for this repository."
-            echo ""
-            echo "Changed:${CHANGED}"
-            echo ""
-            echo "Merge only once pin-drift is green. A store entry names"
-            echo "the version every device installs; if that tag is not on"
-            echo "the registry, the install fails on every device."
-          } > /tmp/pr-body.md
-          gh pr create --base main --head "${br}" \
-            --title "chore(store): pull the source config for${CHANGED}" \
-            --body-file /tmp/pr-body.md
+          # ONE BRANCH AND ONE PR PER ADD-ON AND VERSION. A branch named by the
+          # clock opened a new PR every two hours for the same change.
+          for item in ${CHANGED}; do
+            dir="${item%%:*}"; ver="${item#*:}"
+            br="ci/store-pull-${dir}-${ver}"
+            new="/tmp/rendered-${dir}.yaml"
+            cur="${dir}/config.yaml"
+
+            base="origin/main"
+            have=""
+            if git ls-remote --exit-code --heads origin "${br}" >/dev/null; then
+              git fetch -q origin "+refs/heads/${br}:refs/remotes/origin/${br}"
+              base="origin/${br}"
+              # nothing to push when the branch already proposes exactly this
+              if ! git merge-base --is-ancestor "${base}" origin/main \
+                 && git show "${base}:${cur}" | cmp -s - "${new}"; then
+                have=1
+              fi
+            fi
+
+            if [ -z "${have}" ]; then
+              git checkout -q -f -B "${br}" "${base}"
+              # no force-push: bring main into an existing branch, then add on top
+              git merge -q --no-edit -X theirs origin/main
+              cp "${new}" "${cur}"
+              git diff --quiet -- "${cur}" \
+                || git commit -qm "chore(store): pull the source config for ${dir} ${ver}" -- "${cur}"
+              git push -q origin "HEAD:refs/heads/${br}"
+            fi
+
+            # by name only, a fork's branch could suppress the sweep's own PR
+            open="$(gh pr list --head "${br}" --base main --state open --json isCrossRepository \
+                    | jq '[.[] | select(.isCrossRepository | not)] | length')"
+            if [ "${open}" != "0" ]; then
+              echo "open PR for ${br} exists - reused"
+              continue
+            fi
+            {
+              echo "Opened by store-pull-sync: this repository read the"
+              echo "add-on's source config and rendered its own store entry."
+              echo "No producer needed a credential for this repository."
+              echo ""
+              echo "Changed: ${dir} (version ${ver})"
+              echo ""
+              echo "Merge only once pin-drift is green. A store entry names"
+              echo "the version every device installs; if that tag is not on"
+              echo "the registry, the install fails on every device."
+            } > /tmp/pr-body.md
+            gh pr create --base main --head "${br}" \
+              --title "chore(store): pull the source config for ${dir} ${ver}" \
+              --body-file /tmp/pr-body.md
+          done
 
       # A source that cannot be read was NOT compared. Passing with 2 of 5 made
       # the drift sweep silently cover 2/5 for weeks (#1594): a fallback must be
       # loud. Runs after the PR step (always()) so readable drift is still
       # proposed, but the run itself ends RED.
-      - name: Fail if any add-on source was unreadable
+      - name: Fail if any add-on source or version was unreadable
         if: always() && steps.render.outcome == 'success'
         env:
           UNREADABLE: ${{ steps.render.outputs.unreadable }}
+          BADVERSION: ${{ steps.render.outputs.badversion }}
         run: |
+          if [ -n "${BADVERSION:-}" ]; then
+            echo "::error::store-pull-sync could not compare the versions of:${BADVERSION} - nothing was proposed for them (see the error in the render step)."
+          fi
           if [ -n "${UNREADABLE}" ]; then
             echo "::error::store-pull-sync could NOT read:${UNREADABLE} - those add-ons were not compared. Possible causes: the source repo was renamed or made private (both return 404), its config.yaml moved, or a GitHub API error; see #1594."
             exit 1
           fi
+          [ -z "${BADVERSION:-}" ] || exit 1
           echo "all add-on sources readable"
