@@ -18,6 +18,7 @@ on:
       - "tests/resolve_addon_base/**"
       - "tests/assert_base_matches/**"
       - "tests/pull_sync_coverage/**"
+      - "tests/pull_sync_guard/**"
       - ".github/workflows/store-sync-gate.yaml"
       # the gate now also reads these two, because they are what it guards:
       # a call site that stops passing --name must re-run the gate that says so.
@@ -30,6 +31,7 @@ on:
       - "tests/resolve_addon_base/**"
       - "tests/assert_base_matches/**"
       - "tests/pull_sync_coverage/**"
+      - "tests/pull_sync_guard/**"
       - ".github/workflows/store-sync-gate.yaml"
       # the gate now also reads these two, because they are what it guards:
       # a call site that stops passing --name must re-run the gate that says so.
@@ -67,3 +69,7 @@ jobs:
       # store-pull-sync must end RED when a source is unreadable (#1594).
       - name: Pull-sync unreadable-source fixtures
         run: python3 tests/pull_sync_coverage/run.py
+      # store-pull-sync never downgrades and never opens a second PR for the
+      # same add-on and version.
+      - name: Pull-sync downgrade / duplicate-PR fixtures
+        run: python3 tests/pull_sync_guard/run_fixtures.py
